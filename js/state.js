@@ -213,6 +213,28 @@ export function itemAmts(it, k) {
   return { total, paid };
 }
 
+/**
+ * Unchecked income / expenses from months before this one. They are shown in (and counted in) the current month
+ * until they are checked; checking one marks it paid in its own month. Nothing is copied: it is worked out from
+ * the stored paid / deleted records. Only single items of Charles and the partner (no debt trackers, card
+ * purchases, switched-off items or groups with sub-items).
+ */
+export function carriedItems(who, kind) {
+  const out = [];
+  if (!appData || (who !== "charlie" && who !== "partner")) return out;
+  const now = currentKey();
+  const months = timeline().filter((m) => cmpKey(m, now) < 0);
+  for (const it of getItems(who, kind)) {
+    if (it.excluded || (kind === "expenses" && isCardItem(it))) continue;
+    for (const m of months) {
+      if (!itemActiveIn(it, m) || getKids(it, m).length || isPaid(it.id, m)) continue;
+      const amt = itemTotal(it, m);
+      if (Math.abs(amt) > 0.005) out.push({ it, origKey: m, amt });
+    }
+  }
+  return out.sort((a, b) => cmpKey(a.origKey, b.origKey) || String(a.it.name || "").localeCompare(String(b.it.name || "")));
+}
+
 export function monthTotals(k) {
   let cI = 0, dI = 0, cE = 0, dE = 0, incRecv = 0, expPaid = 0, debtRecv = 0, debtPaid = 0;
   for (const it of getItems("charlie", "income")) {
@@ -247,6 +269,13 @@ export function monthTotals(k) {
   }
   for (const it of getItems("pdebt", "expenses")) {
     if (itemActiveIn(it, k)) { const r = itemAmts(it, k); pdE += r.total; pdPaid += r.paid; }
+  }
+
+  // The current month also carries what was left unchecked in earlier months
+  if (k === currentKey()) {
+    const sum = (w, kind) => carriedItems(w, kind).reduce((s, c) => s + c.amt, 0);
+    cI += sum("charlie", "income"); cE += sum("charlie", "expenses");
+    pI += sum("partner", "income"); pE += sum("partner", "expenses");
   }
 
   // Simulated sandbox: its own lists only, same arithmetic as a person's budget (no card special-casing)
@@ -339,6 +368,13 @@ export function flowItems(m, who, opts = {}) {
       const r = itemAmts(it, m);
       const amt = r.total - r.paid;
       if (Math.abs(amt) > 0.005) expense.push({ name: it.name, who: w, amt, inst: !!(it.recurring && it.end) });
+    }
+  }
+  if (m === currentKey()) {
+    for (const w of OWNERS_OF[who]) {
+      if (w !== "charlie" && w !== "partner") continue;
+      for (const c of carriedItems(w, "income")) if (!opts.cons || c.it.recurring) income.push({ name: c.it.name, who: w, amt: c.amt });
+      for (const c of carriedItems(w, "expenses")) if (!(opts.noInst && c.it.recurring && c.it.end)) expense.push({ name: c.it.name, who: w, amt: c.amt, inst: !!(c.it.recurring && c.it.end) });
     }
   }
   if (who === "charlie") {

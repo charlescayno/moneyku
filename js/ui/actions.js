@@ -59,17 +59,17 @@ export function renderMonthBanner() {
 // One toggle at a time per item and month, so a double tap can never charge an account twice
 const paidBusy = new Set();
 
-export async function togglePaidQuick(event, id, kind) {
-  const busyKey = `${getSelectedKey()}|${id}`;
+export async function togglePaidQuick(event, id, kind, origKey = "") {
+  const busyKey = `${origKey || getSelectedKey()}|${id}`;
   if (paidBusy.has(busyKey)) return;
   paidBusy.add(busyKey);
   const release = () => paidBusy.delete(busyKey);
-  try { await togglePaidQuickRun(event, id, kind, release); } finally { release(); }
+  try { await togglePaidQuickRun(event, id, kind, release, origKey); } finally { release(); }
 }
 
-async function togglePaidQuickRun(event, id, kind, release = () => {}) {
+async function togglePaidQuickRun(event, id, kind, release = () => {}, origKey = "") {
   const btn = event.target ? event.target.closest("[data-action]") : event;
-  const selectedKey = getSelectedKey();
+  const selectedKey = origKey || getSelectedKey(); // a carried-over row is settled in the month it came from
   let appData = getAppData();
   appData.paid[selectedKey] = appData.paid[selectedKey] || {};
   const nowSettled = appData.paid[selectedKey][id] !== true;
@@ -104,7 +104,7 @@ async function togglePaidQuickRun(event, id, kind, release = () => {}) {
   }
   refreshRealized();
   if (navigator.vibrate) navigator.vibrate(12);
-  if (moved || btn.closest("#reminders")) renderAll(); // account balances changed, or paid from the reminders (redraw the list rows too)
+  if (moved || origKey || btn.closest("#reminders")) renderAll(); // account balances changed, or paid from the reminders (redraw the list rows too)
   // The change is done locally; do not keep this item locked while the cloud write waits (offline it can wait forever)
   release();
   await syncSet(appData);

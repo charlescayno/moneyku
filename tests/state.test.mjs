@@ -71,6 +71,15 @@ test("monthTotals adds income and expenses for the month", () => {
   assert.equal(t.savings, 38000);
 });
 
+// Unchecked items from earlier months are carried into the current month, so tests about the current month alone settle the earlier ones first.
+function settleEarlier(d) {
+  const cur = currentKey();
+  for (let m = d.startMonth; cmpKey(m, cur) < 0; m = addMonths(m, 1)) {
+    d.paid[m] = d.paid[m] || {};
+    for (const who of Object.keys(d.items)) for (const kind of ["income", "expenses"]) for (const it of d.items[who][kind] || []) d.paid[m][it.id] = true;
+  }
+}
+
 test("partner items stay out of Charles' totals; household combines both", () => {
   const d = makeData();
   d.items.charlie.income.push({ id: "i", name: "Salary", amount: 50000, recurring: true, start: "2026-08" });
@@ -94,6 +103,7 @@ test("partner items stay out of Charles' totals; household combines both", () =>
   assert.equal(monthTotals("2026-09").pdI, 700);
   assert.equal(monthTotals("2026-09").netPending, 38000); // Charles' projection unaffected by Ynah's debts
   assert.equal(householdTotals("2026-09").partner.debtNet, 700);
+  settleEarlier(d); setAppData(d);
   const cur = currentKey();
   const pj = (w) => runningFundsAt(cur, w);
   assert.equal(pj("partner"), 400 + (30000 - 5000) + 700); // her cash + her income - bills + debts owed to her
@@ -128,7 +138,7 @@ test("partner items stay out of Charles' totals; household combines both", () =>
   assert.equal(h.charlie.income + h.partner.income, h.income);
 });
 
-import { stepKey, yearStepKey, currentKey, addMonths } from "../js/utils.js";
+import { stepKey, yearStepKey, currentKey, addMonths, cmpKey } from "../js/utils.js";
 test("stepKey clamps and steps", () => {
   const tl = ["2026-10", "2026-11", "2026-12", "2027-01"];
   assert.equal(stepKey(tl, "2026-11", 1), "2026-12");
@@ -162,6 +172,7 @@ test("switching a person off removes them from combined numbers only", () => {
   d.items.charlie.income = [{ id: "i1", name: "S", amount: 100, recurring: true, start: "2026-08" }];
   d.items.partner = { income: [{ id: "p1", name: "P", amount: 50, recurring: true, start: "2026-08" }], expenses: [] };
   d.items.pdebt = { income: [], expenses: [] };
+  settleEarlier(d);
   setAppData(d);
   const cur = currentKey();
   const both = householdProjectedAt(cur), cOnly = runningFundsAt(cur, "charlie");
@@ -186,6 +197,7 @@ test("headline tiles follow the ticked people", () => {
   d.items.charlie.expenses = [{ id: "e1", name: "R", amount: 30, recurring: true, start: "2026-08" }];
   d.items.partner = { income: [{ id: "p1", name: "P", amount: 50, recurring: true, start: "2026-08" }], expenses: [{ id: "pe", name: "Q", amount: 10, recurring: true, start: "2026-08" }] };
   d.items.pdebt = { income: [], expenses: [] };
+  settleEarlier(d);
   setAppData(d);
   const k = currentKey();
   let t = includedTotals(k);
@@ -194,4 +206,49 @@ test("headline tiles follow the ticked people", () => {
   t = includedTotals(k);
   assert.deepEqual([t.current, t.toReceive, t.toPay, t.savings], [1000, 100, 30, 70]);
   setWhoIncluded("partner", true);
+});
+
+import { carriedItems } from "../js/state.js";
+test("unchecked items from earlier months are carried into this month and go back when checked", () => {
+  const cur = currentKey(), m1 = addMonths(cur, -1), m2 = addMonths(cur, -2), next = addMonths(cur, 1);
+  const d = makeData({ startMonth: m2 });
+  d.items.charlie.expenses = [{ id: "e", name: "Rent", amount: 100, recurring: true, start: m2 }];
+  d.items.charlie.income = [{ id: "i", name: "Bonus", amount: 500, start: m1 }];
+  d.items.partner = { income: [], expenses: [{ id: "pe", name: "Bills", amount: 40, start: m1 }] };
+  d.items.debt = { income: [{ id: "di", name: "Lent", amount: 900, start: m1 }], expenses: [] };
+  d.items.pdebt = { income: [], expenses: [] };
+  setAppData(d);
+
+  const exp = carriedItems("charlie", "expenses");
+  assert.deepEqual(exp.map((c) => [c.it.id, c.origKey, c.amt]), [["e", m2, 100], ["e", m1, 100]]);
+  assert.deepEqual(carriedItems("charlie", "income").map((c) => [c.it.id, c.origKey]), [["i", m1]]);
+  assert.deepEqual(carriedItems("partner", "expenses").map((c) => c.it.id), ["pe"]);
+  assert.deepEqual(carriedItems("debt", "income"), [], "debt trackers are never carried");
+
+  // This month: its own rent (100) plus the two unchecked ones
+  let t = monthTotals(cur);
+  assert.equal(t.expenses, 300);
+  assert.equal(t.toPay, 300);
+  assert.equal(t.income, 500);
+  assert.equal(t.toReceive, 500);
+  assert.equal(t.pE, 40);
+  // Earlier and later months keep their own numbers
+  assert.equal(monthTotals(m1).expenses, 100);
+  assert.equal(monthTotals(next).expenses, 100);
+
+  // Checking the older one marks it paid in its own month; it leaves this month's list and totals
+  d.paid[m2] = { e: true };
+  setAppData(d);
+  assert.deepEqual(carriedItems("charlie", "expenses").map((c) => c.origKey), [m1]);
+  t = monthTotals(cur);
+  assert.equal(t.expenses, 200);
+  assert.equal(t.toPay, 200);
+  assert.equal(monthTotals(m2).toPay, 0, "it shows as paid in the month it came from");
+
+  // Deleted, switched-off and card items are not carried
+  d.deleted[m1] = { e: true, i: true };
+  d.items.charlie.expenses.push({ id: "x", name: "Off", amount: 77, start: m1, excluded: true });
+  setAppData(d);
+  assert.deepEqual(carriedItems("charlie", "expenses"), []);
+  assert.deepEqual(carriedItems("charlie", "income"), []);
 });

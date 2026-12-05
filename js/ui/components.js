@@ -8,7 +8,7 @@ import { childAmt } from "../state.js";
 import { $, BANK_DOMAINS, BANK_LABELS, BRAND_DOMAINS, CATEGORY_LABELS, HORIZON, MONTHS, MONTHS_SHORT, OWNERS, PM_LABELS, ACCOUNT_PAYMENT_METHODS, isAccountMethod, addMonths, bankIconFor, brandIconFor, categoryIcon, cmpKey, currentKey, dueDayFor, escapeHtml, generateId, iconFor, keyParts, mkKey, monthName, monthShort, monthsInclusive, ordinal, parseDueDay, parseMathAmount, peso, pesoRow, signedPeso } from '../utils.js';
 import { stepKey } from '../utils.js';
 import { DEFAULT_SHARES, DEFAULT_PENDING_SHARES, sharesOf, fmtShares } from '../utils.js';
-import { isArranging, getSimIncomeScale, simIncomeEntered, getSimPersonSort, getExpenseSort, acctOwner, acctType, accountsTotal, allInstallments, allRecurring, amountIn, childFinal, clampSelected, currentMoneyAt, findItemById, findItemOrChildById, getActiveEdit, getAppData, getHideInvestments, getHideProjected, householdTotals, getItems, getKids, getOverviewPage, getSelectedKey, getSpendList, hasOverride, isPaid, itemActiveIn, itemAmts, itemCategory, itemFinal, itemTotal, monthTotals, monthsPaidCount, outlookRows, outlookKeys, includedWho, includedTotals, flowItems, staleBalanceDays, runningFundsAt, displayKids, projectedByMonth, getSimView, setActiveEdit, setAppData, setHideInvestments, setHideProjected, setOverviewPage, setSelectedKey, sortItems, spentIn, timeline } from '../state.js';
+import { carriedItems, isArranging, getSimIncomeScale, simIncomeEntered, getSimPersonSort, getExpenseSort, acctOwner, acctType, accountsTotal, allInstallments, allRecurring, amountIn, childFinal, clampSelected, currentMoneyAt, findItemById, findItemOrChildById, getActiveEdit, getAppData, getHideInvestments, getHideProjected, householdTotals, getItems, getKids, getOverviewPage, getSelectedKey, getSpendList, hasOverride, isPaid, itemActiveIn, itemAmts, itemCategory, itemFinal, itemTotal, monthTotals, monthsPaidCount, outlookRows, outlookKeys, includedWho, includedTotals, flowItems, staleBalanceDays, runningFundsAt, displayKids, projectedByMonth, getSimView, setActiveEdit, setAppData, setHideInvestments, setHideProjected, setOverviewPage, setSelectedKey, sortItems, spentIn, timeline } from '../state.js';
 import { syncSet } from '../firebase.js';
 import { addItemData, applyItemAmount } from '../itemOps.js';
 import { budgetAlert, budgetBefore, householdRealMoney, realMoney } from '../insights.js';
@@ -196,6 +196,8 @@ function paidNoteHtml(it, k, kind, settled) {
 }
 
 export function itemRowHtml(it, k, kind, who, opts = {}) {
+  const k0 = k;
+  if (opts.carry) k = opts.carry; // a carried-over row is that earlier month's item: its amount, paid state and payment all belong there
   if (getKids(it, k).length) return parentRowHtml(it, k, kind, who, opts);
   const settled = isPaid(it.id, k);
   const est = amountIn(it, k);
@@ -261,9 +263,10 @@ export function itemRowHtml(it, k, kind, who, opts = {}) {
     else if (ds && ds.state === "week") { if (dd != null) dayTag = ordinal(dd); badge.push(`<span class="due-chip due-soon text-amber-300 font-black whitespace-nowrap">${ds.days === 0 ? "due today" : `in ${ds.days}d`}</span>`); }
     else if (installment) badge.push(`<span class="text-amber-400/80 font-bold whitespace-nowrap">→ ${monthShort(it.end)}</span>`);
     else if (it.recurring && dd != null) dayTag = ordinal(dd);
+    if (opts.carry) { dayTag = ""; badge.length = 0; badge.push(`<span class="text-amber-300 font-bold whitespace-nowrap">from ${keyParts(opts.carry).y === keyParts(k0).y ? MONTHS_SHORT[keyParts(opts.carry).m] : monthShort(opts.carry)}</span>`); }
     return `<div data-item="${it.id}" data-action="openItemModal" data-arg0="${who}" data-arg1="${kind}" data-arg2="${it.id}"
     class="item-row flex items-center gap-2 pl-1.5 pr-2 rounded-xl transition-colors cursor-pointer" style="min-height:44px;border-top:0">
-    <button data-action="togglePaidQuick" data-arg0="${it.id}" data-arg1="${kind}" title="${kind === "income" ? "Mark received" : "Mark paid"}" aria-label="Mark ${escapeHtml(it.name)} ${kind === "income" ? "received" : "paid"}" class="paid-check ${settled ? "is-paid bg-emerald-500 border-emerald-500" : "border-slate-600"} w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 border">
+    <button data-action="togglePaidQuick" data-arg0="${it.id}" data-arg1="${kind}" data-arg2="${opts.carry || ""}" title="${kind === "income" ? "Mark received" : "Mark paid"}" aria-label="Mark ${escapeHtml(it.name)} ${kind === "income" ? "received" : "paid"}" class="paid-check ${settled ? "is-paid bg-emerald-500 border-emerald-500" : "border-slate-600"} w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 border">
       <span class="material-icons check-icon text-white" style="font-size:16px">check</span>
     </button>
     ${iconHtml}
@@ -324,6 +327,16 @@ function sectionPlusHtml(who, kind, c) {
 
 /** Sections that are always listed (with a "+") even in months where nothing belongs to them yet. */
 const ALWAYS_SECTIONS = { expenses: [0, 1, 2, 3], income: [0, 1, 2] };
+
+/** "Carried over": unchecked items from earlier months, shown first in this month's list (current month only). */
+function carriedGroupHtml(who, kind, k) {
+  if (k !== currentKey() || (who !== "charlie" && who !== "partner")) return "";
+  const list = carriedItems(who, kind);
+  if (!list.length) return "";
+  const tot = list.reduce((s, c) => s + c.amt, 0);
+  const rows = list.map((c) => itemRowHtml(c.it, k, kind, who, { carry: c.origKey })).join("");
+  return `<div class="cat-group carried-group" style="margin-bottom:6px"><div class="flex justify-between items-baseline" style="padding:6px 8px 3px"><p class="text-[11px] font-bold text-amber-300">Carried over <span class="text-slate-500 font-normal">&middot; not checked yet</span></p><p class="text-[11px] font-bold text-amber-300 tabular-nums">${peso(tot)}</p></div><div class="space-y-0.5">${rows}</div></div>`;
+}
 
 export function categoryGroupedHtml(items, k, kind, who, full = false) {
   if (!items.length && !full) return "";
@@ -698,7 +711,7 @@ export function personSectionHtml(who, includeDebt = true) {
           </div>
           <span class="flex items-center gap-2">${simPersonBtnHtml(who)}<button data-action="openItemModal" data-arg0="${who}" data-arg1="income" aria-label="Add income" title="Add income" class="icon-btn sec-add ${o.text}"><span class="material-icons ic-20">add</span></button></span>
         </summary>
-        <div class="space-y-0.5 mt-1">${incHtml || emptyRow(who, "income")}</div>${simIncomeSliderHtml(who)}${simCopyBar("income")}
+        <div class="space-y-0.5 mt-1">${carriedGroupHtml(who, "income", k)}${incHtml || (carriedGroupHtml(who, "income", k) ? "" : emptyRow(who, "income"))}</div>${simIncomeSliderHtml(who)}${simCopyBar("income")}
       </details>
       <div style="margin-top:10px">
         <details open data-persist="sec-expenses${who === "partner" ? "-p" : who === "simulated" ? "-s" : ""}" class="group">
@@ -712,7 +725,7 @@ export function personSectionHtml(who, includeDebt = true) {
             </div>
             <div class="flex items-center gap-1.5"><button data-action="openSectionMenu" data-arg0="${who}" aria-label="Expense options" title="View chart, sort" class="icon-btn sec-add text-slate-400"><span class="material-icons ic-20">more_horiz</span></button><button data-action="openItemModal" data-arg0="${who}" data-arg1="expenses" aria-label="Add expense" title="Add expense" class="icon-btn sec-add ${o.text}"><span class="material-icons ic-20">add</span></button></div>
           </summary>
-          <div class="space-y-0.5 mt-1">${expHtml || emptyRow(who, "expenses")}</div>${simCopyBar("expenses")}
+          <div class="space-y-0.5 mt-1">${carriedGroupHtml(who, "expenses", k)}${expHtml || (carriedGroupHtml(who, "expenses", k) ? "" : emptyRow(who, "expenses"))}</div>${simCopyBar("expenses")}
           ${copyBtn}
         </details>
       </div>
