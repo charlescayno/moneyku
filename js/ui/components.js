@@ -162,6 +162,13 @@ export function parentRowHtml(it, k, kind, who, opts = {}) {
       </div>
     </summary>
     <div class="pb-2 pt-0 relative">
+      <div class="px-5 mb-1 flex items-center gap-2">
+        ${arrange || selMode ? "" : `<button data-action="openChildModal" data-arg0="${who}" data-arg1="${it.id}" class="${link} text-indigo-300"><span class="material-icons" style="font-size:16px">add</span>Add sub-expense</button>`}
+        <span class="flex-1"></span>
+        ${arrange || selMode ? "" : `<button data-action="openItemModal" data-arg0="${who}" data-arg1="${kind}" data-arg2="${it.id}" class="${link} text-slate-500 hover:text-white">Edit group</button>`}
+        ${kids.length > 1 && !arrange ? `<button data-action="toggleSelectMode" data-arg0="${it.id}" aria-pressed="${selMode}" class="${selMode ? "bg-indigo-600 text-white px-3 rounded-xl text-xs font-bold flex items-center gap-1" : link + " text-slate-500 hover:text-white"}" style="min-height:32px">${selMode ? `<span class="material-icons" style="font-size:16px">check</span>Done` : "Select"}</button>` : ""}
+        ${kids.length > 1 && !selMode ? `<button data-action="toggleArrange" data-arg0="${it.id}" aria-pressed="${arrange}" class="${arrange ? "bg-indigo-600 text-white px-3 rounded-xl text-xs font-bold flex items-center gap-1" : link + " text-slate-500 hover:text-white"}" style="min-height:32px">${arrange ? `<span class="material-icons" style="font-size:16px">check</span>Done` : "Arrange"}</button>` : ""}
+      </div>
       ${selMode ? `<div class="sel-bar mx-3 mb-2 px-3 py-2 rounded-xl bg-indigo-600 text-white flex items-center gap-2 shadow-lg" aria-live="polite">
         <span class="text-xs font-bold flex-1 min-w-0 truncate">${selSum.count} selected</span>
         <span class="sel-total text-base font-black tabular-nums">${peso(selSum.total)}</span>
@@ -169,13 +176,6 @@ export function parentRowHtml(it, k, kind, who, opts = {}) {
         <button data-action="clearSelectedChildren" data-arg0="${it.id}" class="text-[11px] font-bold px-2 rounded-lg " style="min-height:28px;background:rgba(255,255,255,.18)">Clear</button>
       </div>` : ""}
       <div class="child-list ml-5 border-l border-slate-700/60 ${long ? "overflow-y-auto" : ""}" ${long ? 'style="max-height:60vh"' : ""} data-who="${who}" data-parent="${it.id}">${childRows}</div>
-      <div class="px-5 mt-1 flex items-center gap-2">
-        ${arrange || selMode ? "" : `<button data-action="openChildModal" data-arg0="${who}" data-arg1="${it.id}" class="${link} text-indigo-300"><span class="material-icons" style="font-size:16px">add</span>Add sub-expense</button>`}
-        <span class="flex-1"></span>
-        ${arrange || selMode ? "" : `<button data-action="openItemModal" data-arg0="${who}" data-arg1="${kind}" data-arg2="${it.id}" class="${link} text-slate-500 hover:text-white">Edit group</button>`}
-        ${kids.length > 1 && !arrange ? `<button data-action="toggleSelectMode" data-arg0="${it.id}" aria-pressed="${selMode}" class="${selMode ? "bg-indigo-600 text-white px-3 rounded-xl text-xs font-bold flex items-center gap-1" : link + " text-slate-500 hover:text-white"}" style="min-height:32px">${selMode ? `<span class="material-icons" style="font-size:16px">check</span>Done` : "Select"}</button>` : ""}
-        ${kids.length > 1 && !selMode ? `<button data-action="toggleArrange" data-arg0="${it.id}" aria-pressed="${arrange}" class="${arrange ? "bg-indigo-600 text-white px-3 rounded-xl text-xs font-bold flex items-center gap-1" : link + " text-slate-500 hover:text-white"}" style="min-height:32px">${arrange ? `<span class="material-icons" style="font-size:16px">check</span>Done` : "Arrange"}</button>` : ""}
-      </div>
     </div>
   </details>`;
 }
