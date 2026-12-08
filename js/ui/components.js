@@ -48,12 +48,6 @@ function childDueDayInput() {
   return d >= 1 && d <= 31 ? d : null;
 }
 
-/** The sub group typed in the sub-expense form, or null when empty. */
-function childGroupInput() {
-  const g = ($("f-child-group")?.value || "").trim();
-  return g || null;
-}
-
 /** Grocery-style sub-expense: optional number of people and budget per person typed in the form (both saved together). */
 function childPeopleInput() {
   const p = parseInt($("f-people")?.value, 10);
@@ -140,24 +134,7 @@ export function parentRowHtml(it, k, kind, who, opts = {}) {
   const selSum = selMode ? selectedSum(it, k) : null;
   // Display order: by due day, undated last, paid at the end. Arrange mode shows the stored order so dragging edits that order.
   const shownKids = arrange ? kids : displayKids(kids, k);
-  const rowHtml = (c, i) => childRowHtml(it.id, c, k, who, kind, arrange ? { i, n: kids.length } : null, selMode);
-  // Sub groups (optional `group` on a sub-expense): collapsible headers with their own total. Arrange shows the flat list so dragging works.
-  const groupNames = [];
-  for (const c of kids) if (c.group && !groupNames.includes(c.group)) groupNames.push(c.group);
-  const groupBlock = (name, list) => {
-    const gTotal = list.reduce((s, c) => s + (isPaid(c.id, k) ? childFinal(c, k) : childAmt(c, k)), 0);
-    const gPaid = list.filter((c) => isPaid(c.id, k)).length;
-    return `<details open data-persist="grp-${it.id}-${escapeHtml(name)}" class="sub-group group/sg">
-      <summary class="sub-group-head flex items-center gap-2 pl-3 pr-3 py-1.5 cursor-pointer list-none select-none bg-white/[0.04]">
-        <span class="material-icons text-slate-500 transition-transform group-open/sg:rotate-90" style="font-size:16px">chevron_right</span>
-        <span class="flex-1 min-w-0 text-xs font-black uppercase tracking-wide text-slate-300 truncate">${escapeHtml(name)}</span>
-        <span class="text-[11px] font-bold text-slate-500 flex-shrink-0">${gPaid}/${list.length}</span>
-        <span class="text-sm font-black text-slate-200 tabular-nums text-right flex-shrink-0" style="min-width:4.5rem">${peso(gTotal)}</span>
-      </summary>${list.map(rowHtml).join("")}</details>`;
-  };
-  const childRows = groupNames.length && !arrange
-    ? groupNames.map((g) => groupBlock(g, shownKids.filter((c) => c.group === g))).join("") + (shownKids.some((c) => !c.group) ? groupBlock("Other", shownKids.filter((c) => !c.group)) : "")
-    : shownKids.map(rowHtml).join("");
+  const childRows = shownKids.map((c, i) => childRowHtml(it.id, c, k, who, kind, arrange ? { i, n: kids.length } : null, selMode)).join("");
   const kidsIds = kids.map(c => c.id).join(",");
   const long = kids.length > 12 && !arrange; // a long list scrolls inside the card instead of pushing the page down
   const link = "py-2 px-1 text-[11px] font-bold flex items-center gap-0.5 transition-colors";
@@ -1900,7 +1877,7 @@ export async function saveChildAndAddAnother() {
   const parent = getItems(who, "expenses").find((x) => x.id === parentId);
   if (parent) {
     if (!Array.isArray(parent.children)) parent.children = [];
-    parent.children.push({ id: generateId(), name, amount, ...(childDueDayInput() != null ? { dueDay: childDueDayInput() } : {}), ...(childGroupInput() ? { group: childGroupInput() } : {}), ...(childPeopleInput() || {}), ...(childPeopleInput() ? { perMonday: childPeopleInput().people * childPeopleInput().perPerson } : {}) });
+    parent.children.push({ id: generateId(), name, amount, ...(childDueDayInput() != null ? { dueDay: childDueDayInput() } : {}), ...(childPeopleInput() || {}), ...(childPeopleInput() ? { perMonday: childPeopleInput().people * childPeopleInput().perPerson } : {}) });
     const gn = ($("f-parent")?.value || "").trim();
     if (gn) parent.name = gn;
   }
@@ -2033,7 +2010,7 @@ async function saveModalInner() {
           }
           c.name = name;
           const cdd = childDueDayInput();
-          if (cdd != null) c.dueDay = cdd; else delete c.dueDay; const cg = childGroupInput(); if (cg) c.group = cg; else delete c.group;
+          if (cdd != null) c.dueDay = cdd; else delete c.dueDay;
           if ($("f-people")) { const pe = childPeopleInput(); if (pe) Object.assign(c, pe); else { delete c.people; delete c.perPerson; } }
           if (changed) applyItemAmount(appData, parent.children, c, amount, scope, selectedKey, { recurring: parent.recurring });
           // Budget per person x people is a weekly (per-Monday) rate, so every month recomputes with its own Mondays
@@ -2046,7 +2023,7 @@ async function saveModalInner() {
         const pf = $("f-paid");
         if (pf) deducted = setPaidFlag(appData, selectedKey, id, pf.dataset.on === "true");
       } else {
-        parent.children.push({ id: generateId(), name, amount, ...(childDueDayInput() != null ? { dueDay: childDueDayInput() } : {}), ...(childGroupInput() ? { group: childGroupInput() } : {}), ...(childPeopleInput() || {}), ...(childPeopleInput() ? { perMonday: childPeopleInput().people * childPeopleInput().perPerson } : {}) });
+        parent.children.push({ id: generateId(), name, amount, ...(childDueDayInput() != null ? { dueDay: childDueDayInput() } : {}), ...(childPeopleInput() || {}), ...(childPeopleInput() ? { perMonday: childPeopleInput().people * childPeopleInput().perPerson } : {}) });
       }
     }
     await syncSet(appData);

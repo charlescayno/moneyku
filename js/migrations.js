@@ -115,28 +115,3 @@ export function migrateAddHouseholdExpense(d) {
   if (!exists) d.items.charlie.expenses.push({ id: generateId(), name: HOUSEHOLD_NAME, amount: 0, recurring: true, start: currentKey(), children: [] });
   return true;
 }
-
-const FAMILY_GROUPS = [
-  [/^papa\b/i, "Papa"],
-  [/^mama\b/i, "Mama"],
-  [/^daddy\b/i, "Daddy"],
-  [/^(gas|drinking water)$/i, "Utilities"],
-];
-/**
- * Puts the known Cayno Family Expenses sub-expenses into sub groups (Papa, Mama, Daddy, Utilities), once.
- * Only touches sub-expenses that have no group yet; anything else stays ungrouped.
- */
-export function migrateGroupFamilyExpense(d) {
-  if (!d || !d.items) return false;
-  d.settings = d.settings || {};
-  if (d.settings.familyGrouped) return false;
-  const it = (d.items.charlie?.expenses || []).find((x) => x && (x.name || "").trim() === FAMILY_NAME);
-  if (!it) return false;
-  d.settings.familyGrouped = true;
-  for (const c of it.children || []) {
-    if (!c || c.group) continue;
-    const hit = FAMILY_GROUPS.find(([re]) => re.test((c.name || "").trim()));
-    if (hit) c.group = hit[1];
-  }
-  return true;
-}

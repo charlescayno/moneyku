@@ -11,7 +11,7 @@ import { tabGo, initTabs } from "./tabs.js";
 import { openReceiptScan, receiptPick, rcConfirm, rcManual, rcRetry } from "./receipt.js";
 import { initHistory, openHistory, histUndo, histRedo, histRestore } from "./ui/historyui.js";
 import { rebaseHistory } from "./history.js";
-import { migrateGroceryPerMonday, migrateRemovePcItems, migrateRenameFamilyExpense, migrateAddHouseholdExpense, migrateGroupFamilyExpense } from "./migrations.js";
+import { migrateGroceryPerMonday, migrateRemovePcItems, migrateRenameFamilyExpense, migrateAddHouseholdExpense } from "./migrations.js";
 import { autoDeduct } from "./payfrom.js";
 import { cardPayOpen, cardStatementOpen, cardSettingsOpen, cardUndoPay, cardSummaryGo, cardToggleDone } from "./ui/cardui.js";
 
@@ -374,7 +374,7 @@ function startDataSync(user) {
         console.warn("Storage error", err);
       }
 
-      const migrated = migrateGroceryPerMonday(getAppData()) | migrateRemovePcItems(getAppData()) | migrateRenameFamilyExpense(getAppData()) | migrateAddHouseholdExpense(getAppData()) | migrateGroupFamilyExpense(getAppData());
+      const migrated = migrateGroceryPerMonday(getAppData()) | migrateRemovePcItems(getAppData()) | migrateRenameFamilyExpense(getAppData()) | migrateAddHouseholdExpense(getAppData());
       if (uploadLocal) {
         syncSet(getAppData());
         toast("Your offline changes were uploaded");

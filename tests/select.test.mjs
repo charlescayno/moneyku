@@ -36,16 +36,3 @@ test("select all, clear and leaving select mode", () => {
   toggleSelecting("p");
   assert.equal(selectedSum(parent, "2026-12").count, 0, "selection is cleared when select mode is left");
 });
-
-import { migrateGroupFamilyExpense } from "../js/migrations.js";
-
-test("family expenses are grouped once by name", () => {
-  const d = { settings: {}, items: { charlie: { expenses: [{ id: "f", name: "Cayno Family Expenses", children: [
-    { id: "1", name: "Papa Medicine" }, { id: "2", name: "Mama Allowance" }, { id: "3", name: "Daddy - Rent" },
-    { id: "4", name: "Gas" }, { id: "5", name: "Drinking Water" }, { id: "6", name: "Grocery" },
-  ] }] } } };
-  assert.equal(migrateGroupFamilyExpense(d), true);
-  const g = d.items.charlie.expenses[0].children.map((c) => c.group);
-  assert.deepEqual(g, ["Papa", "Mama", "Daddy", "Utilities", "Utilities", undefined]);
-  assert.equal(migrateGroupFamilyExpense(d), false);
-});
