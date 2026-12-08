@@ -112,6 +112,10 @@ import {
   toggleSimPerson,
   resetSimIncome,
   toggleArrange,
+  toggleSelectMode,
+  toggleSelectChild,
+  selectAllChildren,
+  clearSelectedChildren,
   reorderChildren,
   reorderItems,
   prevOverviewPage,
@@ -225,6 +229,10 @@ window.toggleExpenseSort = toggleExpenseSort;
 window.toggleSimPerson = toggleSimPerson;
 window.resetSimIncome = resetSimIncome;
 window.toggleArrange = toggleArrange;
+window.toggleSelectMode = toggleSelectMode;
+window.toggleSelectChild = toggleSelectChild;
+window.selectAllChildren = selectAllChildren;
+window.clearSelectedChildren = clearSelectedChildren;
 window.reorderChildren = reorderChildren;
 window.reorderItems = reorderItems;
 window.prevOverviewPage = prevOverviewPage;

@@ -32,7 +32,7 @@ export function getActiveView() { return activeView; }
 export function setActiveView(view) { activeView = view; }
 
 export function getSelectedKey() { return selectedKey; }
-export function setSelectedKey(key) { selectedKey = key; }
+export function setSelectedKey(key) { if (key !== selectedKey) clearSelecting(); selectedKey = key; }
 
 export function getActiveEdit() { return activeEdit; }
 export function setActiveEdit(edit) { activeEdit = edit; }
@@ -75,6 +75,30 @@ const arranging = new Set();
 export function isArranging(parentId) { return arranging.has(parentId); }
 export function toggleArranging(parentId) {
   if (arranging.has(parentId)) arranging.delete(parentId); else arranging.add(parentId);
+}
+
+// Parents in "Select" mode (tick sub-expenses to see their sum): parentId -> Set of child ids. In memory only.
+const selecting = new Map();
+export function isSelecting(parentId) { return selecting.has(parentId); }
+export function isChildSelected(parentId, childId) { return !!selecting.get(parentId)?.has(childId); }
+export function toggleSelecting(parentId) {
+  if (selecting.has(parentId)) selecting.delete(parentId); else selecting.set(parentId, new Set());
+}
+export function toggleChildSelected(parentId, childId) {
+  const s = selecting.get(parentId);
+  if (!s) return;
+  if (s.has(childId)) s.delete(childId); else s.add(childId);
+}
+export function setSelectedChildren(parentId, ids) {
+  if (selecting.has(parentId)) selecting.set(parentId, new Set(ids));
+}
+export function clearSelecting() { selecting.clear(); }
+/** Count and total of the ticked sub-expenses of a parent, using the amount each row shows (final once paid, else the estimate). */
+export function selectedSum(parent, k) {
+  const s = selecting.get(parent.id);
+  let count = 0, total = 0;
+  if (s) for (const c of getKids(parent, k)) if (s.has(c.id)) { count++; total += isPaid(c.id, k) ? childFinal(c, k) : childAmt(c, k); }
+  return { count, total };
 }
 
 export function getOverviewPage() { return overviewPage; }

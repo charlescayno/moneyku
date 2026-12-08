@@ -97,7 +97,7 @@ export function initArrangeDrag() {
   const cancelHold = () => { if (hold) { clearTimeout(hold.timer); hold = null; } };
   document.addEventListener("pointerdown", (e) => {
     if (drag || (e.pointerType === "mouse" && e.button !== 0)) return;
-    const row = e.target.closest?.(".child-list [data-child]:not(.arr-row)");
+    const row = e.target.closest?.(".child-list [data-child]:not(.arr-row):not(.sel-row)");
     if (!row || e.target.closest("button")) return;
     const list = row.parentElement;
     if (list.querySelectorAll("[data-child]").length < 2) return;

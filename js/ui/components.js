@@ -8,7 +8,7 @@ import { childAmt } from "../state.js";
 import { $, BANK_DOMAINS, BANK_LABELS, BRAND_DOMAINS, CATEGORY_LABELS, HORIZON, MONTHS, MONTHS_SHORT, OWNERS, PM_LABELS, ACCOUNT_PAYMENT_METHODS, isAccountMethod, addMonths, bankIconFor, brandIconFor, categoryIcon, cmpKey, currentKey, dueDayFor, escapeHtml, generateId, iconFor, keyParts, mkKey, monthName, monthShort, monthsInclusive, ordinal, parseDueDay, parseMathAmount, peso, pesoRow, signedPeso } from '../utils.js';
 import { stepKey } from '../utils.js';
 import { DEFAULT_SHARES, DEFAULT_PENDING_SHARES, sharesOf, fmtShares } from '../utils.js';
-import { carriedItems, isArranging, getSimIncomeScale, simIncomeEntered, getSimPersonSort, getExpenseSort, acctOwner, acctType, accountsTotal, allInstallments, allRecurring, amountIn, childFinal, clampSelected, currentMoneyAt, findItemById, findItemOrChildById, getActiveEdit, getAppData, getHideInvestments, getHideProjected, householdTotals, getItems, getKids, getOverviewPage, getSelectedKey, getSpendList, hasOverride, isPaid, itemActiveIn, itemAmts, itemCategory, itemFinal, itemTotal, monthTotals, monthsPaidCount, outlookRows, outlookKeys, includedWho, includedTotals, flowItems, staleBalanceDays, runningFundsAt, displayKids, projectedByMonth, getSimView, setActiveEdit, setAppData, setHideInvestments, setHideProjected, setOverviewPage, setSelectedKey, sortItems, spentIn, timeline } from '../state.js';
+import { carriedItems, isArranging, isSelecting, isChildSelected, selectedSum, getSimIncomeScale, simIncomeEntered, getSimPersonSort, getExpenseSort, acctOwner, acctType, accountsTotal, allInstallments, allRecurring, amountIn, childFinal, clampSelected, currentMoneyAt, findItemById, findItemOrChildById, getActiveEdit, getAppData, getHideInvestments, getHideProjected, householdTotals, getItems, getKids, getOverviewPage, getSelectedKey, getSpendList, hasOverride, isPaid, itemActiveIn, itemAmts, itemCategory, itemFinal, itemTotal, monthTotals, monthsPaidCount, outlookRows, outlookKeys, includedWho, includedTotals, flowItems, staleBalanceDays, runningFundsAt, displayKids, projectedByMonth, getSimView, setActiveEdit, setAppData, setHideInvestments, setHideProjected, setOverviewPage, setSelectedKey, sortItems, spentIn, timeline } from '../state.js';
 import { syncSet } from '../firebase.js';
 import { addItemData, applyItemAmount } from '../itemOps.js';
 import { budgetAlert, budgetBefore, householdRealMoney, realMoney } from '../insights.js';
@@ -55,7 +55,7 @@ function childPeopleInput() {
   return p >= 1 && pp > 0 ? { people: p, perPerson: pp } : null;
 }
 
-export function childRowHtml(parentId, c, k, who, kind = "expenses", arr = null) {
+export function childRowHtml(parentId, c, k, who, kind = "expenses", arr = null, sel = false) {
   const paid = isPaid(c.id, k);
   const est = childAmt(c, k);
   const spent = spentIn(c.id, k);
@@ -85,6 +85,15 @@ export function childRowHtml(parentId, c, k, who, kind = "expenses", arr = null)
     <div class="flex-1 min-w-0"><span class="item-name block text-sm font-bold text-slate-200 truncate keep-case">${escapeHtml(c.name)}</span></div>
     <span class="text-xs font-bold text-slate-500 flex-shrink-0">${peso(rightMain)}</span>
     <div data-drag-handle role="button" aria-label="Drag to reorder ${escapeHtml(c.name)}" title="Drag to reorder" class="arr-handle w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 text-indigo-300 bg-indigo-500/15" style="touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none"><span class="material-icons" style="font-size:22px;pointer-events:none">drag_handle</span></div>
+  </div>`;
+  }
+
+  if (sel) {
+    const on = isChildSelected(parentId, c.id);
+    return `<div data-child="${c.id}" data-action="toggleSelectChild" data-arg0="${parentId}" data-arg1="${c.id}" role="checkbox" aria-checked="${on}" class="sel-row item-row flex items-center gap-2 pl-3 pr-3 cursor-pointer ${on ? "bg-indigo-500/15" : "hover:bg-white/5"} transition-colors" style="min-height:40px">
+    <span class="sel-box w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border ${on ? "border-indigo-400" : "border-slate-600"}" style="${on ? "background:#6366f1" : ""}"><span class="material-icons ${on ? "text-white" : "text-transparent"}" style="font-size:14px">check</span></span>
+    <span class="item-name flex-1 min-w-0 text-sm font-bold ${paid ? "text-slate-500 line-through" : "text-slate-200"} truncate">${escapeHtml(c.name)}</span>
+    <span class="child-amt text-sm font-black ${paid ? "text-slate-600" : "text-slate-300"} flex-shrink-0 tabular-nums text-right" style="min-width:4.5rem">${pesoRow(rightMain)}</span>
   </div>`;
   }
 
@@ -120,10 +129,12 @@ export function parentRowHtml(it, k, kind, who, opts = {}) {
   const logo = icon ? logoImg(icon) : "";
   const iconInner = logo || `<span class="material-icons text-white" style="font-size:22px">${it.icon || "home_work"}</span>`;
   const iconBg = logo ? "bg-slate-800" : "bg-gradient-to-br from-fuchsia-500 to-purple-600";
-  const arrange = isArranging(it.id) && kids.length > 1;
+  const selMode = isSelecting(it.id) && kids.length > 1;
+  const arrange = !selMode && isArranging(it.id) && kids.length > 1;
+  const selSum = selMode ? selectedSum(it, k) : null;
   // Display order: by due day, undated last, paid at the end. Arrange mode shows the stored order so dragging edits that order.
   const shownKids = arrange ? kids : displayKids(kids, k);
-  const childRows = shownKids.map((c, i) => childRowHtml(it.id, c, k, who, kind, arrange ? { i, n: kids.length } : null)).join("");
+  const childRows = shownKids.map((c, i) => childRowHtml(it.id, c, k, who, kind, arrange ? { i, n: kids.length } : null, selMode)).join("");
   const kidsIds = kids.map(c => c.id).join(",");
   const long = kids.length > 12 && !arrange; // a long list scrolls inside the card instead of pushing the page down
   const link = "py-2 px-1 text-[11px] font-bold flex items-center gap-0.5 transition-colors";
@@ -152,11 +163,18 @@ export function parentRowHtml(it, k, kind, who, opts = {}) {
     </summary>
     <div class="pb-2 pt-0 relative">
       <div class="child-list ml-5 border-l border-slate-700/60 ${long ? "overflow-y-auto" : ""}" ${long ? 'style="max-height:60vh"' : ""} data-who="${who}" data-parent="${it.id}">${childRows}</div>
+      ${selMode ? `<div class="sel-bar fixed z-40 px-3 py-2 rounded-xl bg-indigo-600 text-white flex items-center gap-2 shadow-lg" style="left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))" aria-live="polite">
+        <span class="text-xs font-bold flex-1 min-w-0 truncate">${selSum.count} selected</span>
+        <span class="sel-total text-base font-black tabular-nums">${peso(selSum.total)}</span>
+        <button data-action="selectAllChildren" data-arg0="${it.id}" class="text-[11px] font-bold px-2 rounded-lg " style="min-height:28px;background:rgba(255,255,255,.18)">All</button>
+        <button data-action="clearSelectedChildren" data-arg0="${it.id}" class="text-[11px] font-bold px-2 rounded-lg " style="min-height:28px;background:rgba(255,255,255,.18)">Clear</button>
+      </div>` : ""}
       <div class="px-5 mt-1 flex items-center gap-2">
-        ${arrange ? "" : `<button data-action="openChildModal" data-arg0="${who}" data-arg1="${it.id}" class="${link} text-indigo-300"><span class="material-icons" style="font-size:16px">add</span>Add sub-expense</button>`}
+        ${arrange || selMode ? "" : `<button data-action="openChildModal" data-arg0="${who}" data-arg1="${it.id}" class="${link} text-indigo-300"><span class="material-icons" style="font-size:16px">add</span>Add sub-expense</button>`}
         <span class="flex-1"></span>
-        ${arrange ? "" : `<button data-action="openItemModal" data-arg0="${who}" data-arg1="${kind}" data-arg2="${it.id}" class="${link} text-slate-500 hover:text-white">Edit group</button>`}
-        ${kids.length > 1 ? `<button data-action="toggleArrange" data-arg0="${it.id}" aria-pressed="${arrange}" class="${arrange ? "bg-indigo-600 text-white px-3 rounded-xl text-xs font-bold flex items-center gap-1" : link + " text-slate-500 hover:text-white"}" style="min-height:32px">${arrange ? `<span class="material-icons" style="font-size:16px">check</span>Done` : "Arrange"}</button>` : ""}
+        ${arrange || selMode ? "" : `<button data-action="openItemModal" data-arg0="${who}" data-arg1="${kind}" data-arg2="${it.id}" class="${link} text-slate-500 hover:text-white">Edit group</button>`}
+        ${kids.length > 1 && !arrange ? `<button data-action="toggleSelectMode" data-arg0="${it.id}" aria-pressed="${selMode}" class="${selMode ? "bg-indigo-600 text-white px-3 rounded-xl text-xs font-bold flex items-center gap-1" : link + " text-slate-500 hover:text-white"}" style="min-height:32px">${selMode ? `<span class="material-icons" style="font-size:16px">check</span>Done` : "Select"}</button>` : ""}
+        ${kids.length > 1 && !selMode ? `<button data-action="toggleArrange" data-arg0="${it.id}" aria-pressed="${arrange}" class="${arrange ? "bg-indigo-600 text-white px-3 rounded-xl text-xs font-bold flex items-center gap-1" : link + " text-slate-500 hover:text-white"}" style="min-height:32px">${arrange ? `<span class="material-icons" style="font-size:16px">check</span>Done` : "Arrange"}</button>` : ""}
       </div>
     </div>
   </details>`;

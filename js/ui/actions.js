@@ -2,7 +2,7 @@ import { $, BANK_DOMAINS, BANK_LABELS, BRAND_DOMAINS, CATEGORY_LABELS, HORIZON, 
 import { applyChildOrder } from '../itemOps.js';
 import { choosePayment, applyPayment, refundPayment, recordPayment, paidMessage, nameOf } from '../payfrom.js';
 import { refreshReminders } from '../calendar.js';
-import { setSimIncomeScale, toggleArranging, getSimPersonSort, setSimPersonSort, getExpenseSort, setExpenseSort, accountsTotal, allInstallments, amountIn, childFinal, clampSelected, currentMoneyAt, findItemById, findItemOrChildById, getActiveEdit, getAppData, getHideInvestments, getHideProjected, getItems, getKids, getOverviewPage, getSelectedKey, getSpendList, hasOverride, isPaid, itemActiveIn, itemAmts, itemCategory, itemFinal, itemTotal, monthTotals, monthsPaidCount, runningFundsAt, householdProjectedAt, includedWho, setWhoIncluded, getSimView, setSimView, setActiveEdit, setAppData, setHideInvestments, setHideProjected, setOverviewPage, setSelectedKey, sortItems, spentIn, timeline } from '../state.js';
+import { setSimIncomeScale, toggleArranging, toggleSelecting, toggleChildSelected, setSelectedChildren, getSimPersonSort, setSimPersonSort, getExpenseSort, setExpenseSort, accountsTotal, allInstallments, amountIn, childFinal, clampSelected, currentMoneyAt, findItemById, findItemOrChildById, getActiveEdit, getAppData, getHideInvestments, getHideProjected, getItems, getKids, getOverviewPage, getSelectedKey, getSpendList, hasOverride, isPaid, itemActiveIn, itemAmts, itemCategory, itemFinal, itemTotal, monthTotals, monthsPaidCount, runningFundsAt, householdProjectedAt, includedWho, setWhoIncluded, getSimView, setSimView, setActiveEdit, setAppData, setHideInvestments, setHideProjected, setOverviewPage, setSelectedKey, sortItems, spentIn, timeline } from '../state.js';
 import { syncSet } from '../firebase.js';
 import { openMore, parentSummaryText, refreshMore, selectMonth, statsGridHtml } from './components.js';
 import { renderAll, renderBudget } from './layout.js';
@@ -315,6 +315,25 @@ export function toggleProjected() {
 
 export function toggleArrange(parentId) {
   toggleArranging(parentId);
+  renderBudget();
+}
+
+// Select mode: tick sub-expenses to see their running total.
+export function toggleSelectMode(parentId) {
+  toggleSelecting(parentId);
+  renderBudget();
+}
+export function toggleSelectChild(parentId, childId) {
+  toggleChildSelected(parentId, childId);
+  renderBudget();
+}
+export function selectAllChildren(parentId) {
+  const parent = getItems("charlie", "expenses").concat(getItems("partner", "expenses")).find((x) => x.id === parentId);
+  if (parent) setSelectedChildren(parentId, getKids(parent, getSelectedKey()).map((c) => c.id));
+  renderBudget();
+}
+export function clearSelectedChildren(parentId) {
+  setSelectedChildren(parentId, []);
   renderBudget();
 }
 

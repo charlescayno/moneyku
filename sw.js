@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moneyku-cache-v320';
+const CACHE_NAME = 'moneyku-cache-v321';
 const urlsToCache = [
   './',
   './index.html',
