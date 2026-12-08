@@ -162,13 +162,13 @@ export function parentRowHtml(it, k, kind, who, opts = {}) {
       </div>
     </summary>
     <div class="pb-2 pt-0 relative">
-      <div class="child-list ml-5 border-l border-slate-700/60 ${long ? "overflow-y-auto" : ""}" ${long ? 'style="max-height:60vh"' : ""} data-who="${who}" data-parent="${it.id}">${childRows}</div>
-      ${selMode ? `<div class="sel-bar fixed z-40 px-3 py-2 rounded-xl bg-indigo-600 text-white flex items-center gap-2 shadow-lg" style="left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))" aria-live="polite">
+      ${selMode ? `<div class="sel-bar mx-3 mb-2 px-3 py-2 rounded-xl bg-indigo-600 text-white flex items-center gap-2 shadow-lg" aria-live="polite">
         <span class="text-xs font-bold flex-1 min-w-0 truncate">${selSum.count} selected</span>
         <span class="sel-total text-base font-black tabular-nums">${peso(selSum.total)}</span>
         <button data-action="selectAllChildren" data-arg0="${it.id}" class="text-[11px] font-bold px-2 rounded-lg " style="min-height:28px;background:rgba(255,255,255,.18)">All</button>
         <button data-action="clearSelectedChildren" data-arg0="${it.id}" class="text-[11px] font-bold px-2 rounded-lg " style="min-height:28px;background:rgba(255,255,255,.18)">Clear</button>
       </div>` : ""}
+      <div class="child-list ml-5 border-l border-slate-700/60 ${long ? "overflow-y-auto" : ""}" ${long ? 'style="max-height:60vh"' : ""} data-who="${who}" data-parent="${it.id}">${childRows}</div>
       <div class="px-5 mt-1 flex items-center gap-2">
         ${arrange || selMode ? "" : `<button data-action="openChildModal" data-arg0="${who}" data-arg1="${it.id}" class="${link} text-indigo-300"><span class="material-icons" style="font-size:16px">add</span>Add sub-expense</button>`}
         <span class="flex-1"></span>
