@@ -335,6 +335,9 @@ export function openChildModal(who, parentId, childId) {
   body += inputBlock("Name", "f-name", c ? c.name : "", "text", 'placeholder="e.g. Electricity"');
   body += inputBlock("Estimate (₱)", "f-amount", c ? childAmt(c, selectedKey) : "", "text", 'inputmode="text" placeholder="0"');
   body += inputBlock("Due day of the month (1-31, optional)", "f-child-dueday", c ? (dueDayFor(c) ?? "") : "", "number", 'min="1" max="31" inputmode="numeric" placeholder="e.g. 15"');
+  const groupNames = [...new Set(getKids(parent).map((x) => x.group).filter(Boolean))];
+  body += inputBlock("Sub group (optional)", "f-child-group", c?.group || "", "text", 'list="child-group-list" maxlength="40" placeholder="e.g. Papa, Utilities"');
+  body += `<datalist id="child-group-list">${groupNames.map((g) => `<option value="${String(g).replace(/"/g, "&quot;")}"></option>`).join("")}</datalist>`;
   const mons = countWeekday(selectedKey, 1);
   body += `<div id="grocery-box" class="${/grocer/i.test(c ? c.name : "") ? "" : "hidden"} bg-slate-900 rounded-xl px-3.5 py-3 flex flex-col gap-2.5">
     <p class="text-[11px] font-bold text-slate-400">Mondays in ${monthShort(selectedKey)}: <span id="grocery-mondays" class="text-white font-black text-sm">${mons}</span></p>

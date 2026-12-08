@@ -99,8 +99,8 @@ export function initArrangeDrag() {
     if (drag || (e.pointerType === "mouse" && e.button !== 0)) return;
     const row = e.target.closest?.(".child-list [data-child]:not(.arr-row):not(.sel-row)");
     if (!row || e.target.closest("button")) return;
-    const list = row.parentElement;
-    if (list.querySelectorAll("[data-child]").length < 2) return;
+    const list = row.closest(".child-list");
+    if (!list || list.querySelectorAll("[data-child]").length < 2) return;
     const h = { id: row.dataset.child, who: list.dataset.who, parentId: list.dataset.parent, pointerId: e.pointerId, x: e.clientX, y: e.clientY };
     h.timer = setTimeout(() => {
       hold = null;
